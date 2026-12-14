@@ -74,6 +74,28 @@ public static class Durum
         }
     }
 
+    /// <summary>
+    /// SQL kaynagi okundu, veri bir oncekiyle AYNI; gonderilecek bir sey yok.
+    ///
+    /// Dosya akisinda "degismeyen veri" diye bir sey yoktu - her dosya
+    /// yeni bir sey getiriyordu. Kaynak veritabaninda ise sonuclar
+    /// kesinlestikten sonra saatlerce ayni kalabilir. Basarili okuma
+    /// "ekrandaki veri kaynakla ayni" demek; lamba bunu bayat saymamali.
+    /// Kabul sayaci artmiyor: API'ye bir sey gitmedi.
+    /// </summary>
+    public static void Ayni(string kaynak, string aciklama)
+    {
+        lock (kilit)
+        {
+            SonDosyaZamani = DateTime.Now;
+            SonDosyaAdi = kaynak;
+            SonKabul = true;
+            SonAciklama = aciklama;
+
+            UstUsteRed = 0;
+        }
+    }
+
     /// <summary> Son dosyanin uzerinden gecen saniye. Hic gelmediyse null. </summary>
     public static double? Yas =>
         SonDosyaZamani.HasValue ? (DateTime.Now - SonDosyaZamani.Value).TotalSeconds : null;
@@ -85,6 +107,11 @@ public static class Durum
     /// Ust uste uc red, dosya akiyor olsa bile kirmizi: akan ama kabul
     /// edilmeyen veri, hic akmayan veriden daha tehlikeli - ekranda eski
     /// sayilar durur ve dosyalar geliyor diye kimse suphelenmez.
+    ///
+    /// YESIL'in anlami "ekrandaki veri taze". Reddedilen dosya veriyi
+    /// tazelemedigi icin tek bir red bile yesili bozar: aksi halde
+    /// ucuncu redde kadar lamba yesil kalir ve o sure boyunca
+    /// veritabani yerinde sayar.
     /// </summary>
     public static string Saglik
     {
@@ -97,6 +124,9 @@ public static class Durum
 
             if (yas > 300) return "KIRMIZI";
             if (yas > 120) return "SARI";
+
+            // Dosya akiyor ama sonuncusu kabul edilmedi.
+            if (!SonKabul) return "SARI";
 
             return "YESIL";
         }

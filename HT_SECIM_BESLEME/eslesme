@@ -1,0 +1,108 @@
+//-------------------------------------------------------------
+//  KAYNAK VERITABANI ESLEMESI
+//
+//  Kaynak veritabanindaki (webnews_secim) sayisal kimlikleri bizim
+//  kodlara cevirir. Yeni secimde YALNIZCA bu dosya degisir; derleme
+//  gerekmez, servisi yeniden baslatmak yeter.
+//
+//  Ayrintili aciklama: Desktop\Secim_Notlari\Kaynak_DB_Eslemesi.md
+//-------------------------------------------------------------
+
+//-------------------------------------------------------------
+//  SECIM = bizim kod = secim_id = sct_id = taninmayan partilerin kalemi
+//
+//  secim_id : def_secim tablosu
+//  sct_id   : def_secim_tipi (4 = milletvekili, 6 = cumhurbaskanligi,
+//             7 = CB 2. tur, 8 = halk oylamasi)
+//
+//  Son alan bos birakilirsa (CB) eslesmeyen bir aday geldiginde o tur
+//  ATLANIR ve hata yazilir: bir adayin oyu sessizce kaybolmamali.
+//
+//  Bizim kod API'de tanimli olmali (Secim tablosu).
+//-------------------------------------------------------------
+
+SECIM = MV_2023 = 20 = 4 = DIGER
+SECIM = CB_2023 = 21 = 6
+
+//  Karsilastirma sahneleri icin gecmis secimler. GECMIS satiri SECIM ile
+//  ayni bicimde; farki: kabul edilene kadar okunur, sonra kaynaga bir
+//  daha sorgu atilmaz (sonuclari degismiyor, secim gecesi yuk olmasin).
+//  Yeni bir gecmis secim eklenince once --tanim-aktar calistirilmali
+//  (partileri / adaylari tanimlar).
+//  secim_id: def_secim (12 = 1 Kasim 2015; 11 Haziran 2015 bizde yok)
+GECMIS = MV_2018  = 16 = 4 = DIGER
+GECMIS = CB_2018  = 17 = 6
+GECMIS = MV_2015  = 12 = 4 = DIGER
+GECMIS = REF_2017 = 15 = 8
+
+//-------------------------------------------------------------
+//  IL = kaynak il_id = bizim plaka
+//
+//  1..81 kaynakta da plaka, yazilmaz.
+//  252 (Turkiye oylari), 253 (yurtdisi toplami) ve il_id 0 ALINMAZ:
+//  Turkiye satirini API 81 ilden kendisi hesapliyor.
+//-------------------------------------------------------------
+
+IL = 251 = 900
+IL = 250 = 901
+
+//-------------------------------------------------------------
+//  PARTI = kaynak parti_id = bizim kalem kodu
+//
+//  Adaylar ve EVET/HAYIR da kaynakta parti tablosunda duruyor.
+//  Bir partiyi DIGER'e toplamak icin kodunu DIGER yazmak yeter;
+//  hic yazilmayan parti de DIGER'e gider ama gunluge uyari dusurur.
+//-------------------------------------------------------------
+
+PARTI = 2  = AKP
+PARTI = 4  = CHP
+PARTI = 5  = MHP
+PARTI = 63 = IYI
+PARTI = 81 = YSP
+PARTI = 41 = HDP
+PARTI = 80 = YRP
+PARTI = 89 = ZP
+PARTI = 19 = SAADET
+PARTI = 82 = TIP
+PARTI = 9  = BBP
+
+//  Adaylar
+PARTI = 51 = RTE
+PARTI = 75 = KK
+PARTI = 76 = SO
+PARTI = 73 = MI
+PARTI = 52 = SD
+PARTI = 71 = MA
+PARTI = 72 = TK
+PARTI = 74 = PERINCEK
+
+//  Halk oylamasi
+PARTI = 61 = EVET
+PARTI = 62 = HAYIR
+
+//  2023'te yarisan, bizde ayri gosterilmeyen partiler
+//  DIKKAT: bir ittifakin uyesi DIGER'e giderse oyu ittifak toplamina
+//  girmez (2023: AP=88 Ata; TKP=14, TKH=77, SOL=78 Sosyalist Guc).
+//  Bunlari ayirmak icin once tanimlari aktar, sonra satiri degistir:
+//      HT_SECIM_BESLEME.exe --tanim-aktar            (deneme)
+//      HT_SECIM_BESLEME.exe --tanim-aktar --uygula
+//  Komut, secimin BUTUN partilerini ve CB adaylarini aktarir; hangi
+//  satirlarin GEREKLI (ittifak uyesi / aday), hangilerinin ISTEGE
+//  BAGLI (ayri gosterilecekse) degismesi gerektigini yazar. Sira onemli:
+//  API'de tanimli olmayan kodun oyu uyariyla ATILIR (DIGER'e de gitmez).
+PARTI = 1  = DIGER
+PARTI = 14 = TKP
+PARTI = 15 = DIGER
+PARTI = 16 = DIGER
+PARTI = 21 = DIGER
+PARTI = 23 = DIGER
+PARTI = 45 = DIGER
+PARTI = 60 = DIGER
+PARTI = 77 = TKH
+PARTI = 78 = SOLPARTI
+PARTI = 79 = DIGER
+PARTI = 84 = DIGER
+PARTI = 85 = DIGER
+PARTI = 86 = DIGER
+PARTI = 87 = DIGER
+PARTI = 88 = AP

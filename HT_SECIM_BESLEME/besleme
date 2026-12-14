@@ -12,6 +12,20 @@
 
 
 //=============================================================
+//  VERI KAYNAGI
+//
+//  SQL : kaynak veritabani (webnews_secim) okunur.
+//        Baglanti "kaynak_db", kimlik ceviri "eslesme" dosyasinda.
+//  XML : ajansin GELEN klasorune biraktigi dosyalar okunur (yedek yol).
+//
+//  Ayni anda yalnizca biri calisir. Gecis: bu satiri degistir,
+//  servisi yeniden baslat.
+//=============================================================
+
+KAYNAK = SQL
+
+
+//=============================================================
 //  KLASORLER
 //
 //  Ajans dosyalari GELEN klasorune birakir. Servis onlari okur ve
@@ -107,6 +121,15 @@ SICRAMA_UYARI = 20
 //  81 il + yurtdisi + gumruk = 83.
 
 ASGARI_IL = 81
+
+//  KAYNAK = SQL iken: bir ilde oy toplami gecerli oyu tutmuyorsa ya da
+//  il kaynakta yoksa o il KARANTINAYA alinir - bu tur gonderilmez,
+//  API'de son saglam haliyle kalir - geri kalan iller gonderilir.
+//  Tek il butun secimi bekletmesin diye. Bu sayidan FAZLA il ayni
+//  anda sorunluysa bu il sorunu degil bozuk okumadir: tur atlanir.
+//  0 yazilirsa karantina kapanir (eski davranis: tek il turu atlatir).
+
+KARANTINA_SINIRI = 10
 
 //  NOT: Geri gitme korumasi (yeni dosya bir ilde daha DUSUK acilan
 //  sandik ya da daha AZ oy getiriyorsa dosyanin tamami reddedilir)

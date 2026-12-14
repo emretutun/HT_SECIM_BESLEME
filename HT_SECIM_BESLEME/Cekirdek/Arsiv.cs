@@ -23,6 +23,26 @@ public static class Arsiv
     /// <summary> Reddedilen dosyayi hatali klasorune tasir. </summary>
     public static void Reddet(string dosya) => Tasi(dosya, Ayarlar.Hatali, "hatali");
 
+    /// <summary>
+    /// Dosyasi olmayan bir anlik goruntuyu (SQL kaynagi) arsive yazar.
+    /// Ayni sebeple: "o saatte ekranda neden o yaziyordu" sorusunun
+    /// cevabi ve gecenin yeniden oynatilabilmesi.
+    /// </summary>
+    public static void Yaz(string ad, string icerik)
+    {
+        if (Ayarlar.Arsiv.Length == 0) return;
+
+        try
+        {
+            Directory.CreateDirectory(Ayarlar.Arsiv);
+            File.WriteAllText(Path.Combine(Ayarlar.Arsiv, $"{DateTime.Now:yyyyMMdd_HHmmss_fff}_{ad}"), icerik);
+        }
+        catch (Exception ex)
+        {
+            Kayit.Hata("ARSIVE YAZILAMADI", $"{ad} - {ex.Message}");
+        }
+    }
+
     private static void Tasi(string dosya, string hedefKlasor, string etiket)
     {
         if (hedefKlasor.Length == 0) return;

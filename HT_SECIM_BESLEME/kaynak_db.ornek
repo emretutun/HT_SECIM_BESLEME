@@ -1,0 +1,33 @@
+//-------------------------------------------------------------
+//  KAYNAK VERITABANI BAGLANTISI
+//
+//  Bu dosyanin adini "kaynak_db" yapip exe'nin yanina koyun ve
+//  doldurun. "kaynak_db" depoya GIRMEZ (.gitignore): icinde sifre var.
+//
+//  KAYNAK CANLI BIR VERITABANI. Kullanici YALNIZCA SELECT yetkili
+//  olmali; servis hicbir zaman yazmaz.
+//-------------------------------------------------------------
+
+SUNUCU     = 10.100.100.214
+PORT       = 3306
+VERITABANI = webnews_secim
+KULLANICI  =
+SIFRE      =
+
+//  def_secim_source.source_id
+//    2 = AA Taksim FTP, 4 = AA Taksim Uydu, 9 = AA Superonline FTP
+//  Ucu de AA; biri durursa digerine elle gecilir.
+
+KAYNAK_ID = 2
+
+//  ARALIK     : kac saniyede bir okunacak
+//  ZAMANASIMI : tek sorgu en fazla kac saniye; dolarsa sorgu iptal edilir
+
+ARALIK     = 20
+ZAMANASIMI = 10
+
+//  1: her ilin oy toplami gecerli oya esit degilse o tur atlanir.
+//     Kaynak satirlari silip yeniden yaziyor; yarim okumayi bu yakalar.
+//  0: yalnizca kaynakta kalici bir tutarsizlik cikarsa, gecici olarak.
+
+TOPLAM_KONTROLU = 1

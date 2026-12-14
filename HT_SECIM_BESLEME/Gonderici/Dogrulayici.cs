@@ -51,7 +51,8 @@ public sealed class Dogrulayici
         // --- yarim liste
         foreach (AnlikSecim secim in anlik.Secimler)
         {
-            if (secim.Iller.Count < Ayarlar.AsgariIl)
+            // Karantinadaki iller kaynakta var, yalnizca bu tur gonderilmedi.
+            if (secim.Iller.Count + secim.KarantinaSayisi < Ayarlar.AsgariIl)
             {
                 return new Sonuc
                 {

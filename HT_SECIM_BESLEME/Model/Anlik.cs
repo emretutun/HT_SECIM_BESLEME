@@ -49,6 +49,13 @@ public class AnlikSecim
     public string Kod { get; set; } = "";
 
     public List<AnlikIl> Iller { get; } = new();
+
+    /// <summary>
+    /// Bu turda karantinaya alinip gonderilmeyen il sayisi (SQL okuyucu).
+    /// Asgari il denetimi bunlari da sayiyor: il kaynakta var ama o an
+    /// tutarsiz; API'de son saglam haliyle duruyor.
+    /// </summary>
+    public int KarantinaSayisi { get; set; }
 }
 
 /// <summary>

@@ -16,6 +16,15 @@ public static class Ayarlar
 {
     public static string Kok { get; private set; } = AppContext.BaseDirectory;
 
+    // ------------------------------------------------------------- kaynak
+
+    /// <summary>
+    /// Veri nereden alinacak: SQL (kaynak veritabani) ya da XML (ajans
+    /// dosyalari). Ayni anda yalnizca biri calisir; ikisi birden API'ye
+    /// yazarsa birbirinin verisini ezer. Gecis elle, yeniden baslatarak.
+    /// </summary>
+    public static string Kaynak { get; private set; } = "XML";
+
     // ---------------------------------------------------------- klasorler
 
     public static string Gelen  { get; private set; } = "";
@@ -41,6 +50,12 @@ public static class Ayarlar
     public static int SicramaUyari { get; private set; } = 20;
     public static int AsgariIl     { get; private set; } = 81;
     public static bool GeriGitmeKorumasi { get; private set; } = true;
+
+    /// <summary>
+    /// SQL okuyucu: bu kadar ile kadar sorunlu il karantinaya alinir, gerisi
+    /// gonderilir. Daha fazlasi il sorunu degil bozuk okumadir; tur atlanir.
+    /// </summary>
+    public static int KarantinaSiniri { get; private set; } = 10;
 
     // ------------------------------------------------------------- uretici
 
@@ -81,6 +96,12 @@ public static class Ayarlar
 
             switch (anahtar)
             {
+                case "KAYNAK":
+                    string kaynak = deger.ToUpperInvariant();
+                    if (kaynak is "SQL" or "XML") Kaynak = kaynak;
+                    else Kayit.Hata("AYAR OKUNAMADI", $"KAYNAK '{deger}' bilinmiyor (SQL / XML), {Kaynak} kaldi");
+                    break;
+
                 case "GELEN":  Gelen  = Yol(deger); break;
                 case "ARSIV":  Arsiv  = Yol(deger); break;
                 case "HATALI": Hatali = Yol(deger); break;
@@ -98,6 +119,7 @@ public static class Ayarlar
                 case "SICRAMA_UYARI": SicramaUyari = Sayi(deger, SicramaUyari, 1); break;
                 case "ASGARI_IL":     AsgariIl     = Sayi(deger, AsgariIl, 0); break;
                 case "GERI_GITME_KORUMASI": GeriGitmeKorumasi = deger == "1"; break;
+                case "KARANTINA_SINIRI":    KarantinaSiniri   = Sayi(deger, KarantinaSiniri, 0); break;
 
                 case "URETICI":         Uretici       = deger == "1"; break;
                 case "URETICI_ARALIK":  UreticiAralik = Sayi(deger, UreticiAralik, 1); break;
@@ -135,7 +157,7 @@ public static class Ayarlar
         KlasorleriHazirla();
 
         Kayit.Bilgi("AYARLAR",
-            $"gelen={Gelen} / tarama={TaramaAralik}sn / api={ApiAdres}" +
+            $"kaynak={Kaynak} / gelen={Gelen} / tarama={TaramaAralik}sn / api={ApiAdres}" +
             (Uretici ? $" / URETICI ACIK ({UreticiSure} dk)" : ""));
     }
 

@@ -15,6 +15,25 @@ using HT_SECIM_BESLEME.Servis;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+// Tek seferlik komut: kaynaktaki ittifak tanimlarini API'ye aktarir ve
+// cikar. Servis baslamaz. Ayrinti: Servis/TanimAktarici.cs
+//     HT_SECIM_BESLEME.exe --tanim-aktar            (deneme, hicbir sey yazmaz)
+//     HT_SECIM_BESLEME.exe --tanim-aktar --uygula   (yazar)
+if (args.Contains("--tanim-aktar"))
+{
+    Ayarlar.Yukle();
+
+    try
+    {
+        return await TanimAktarici.CalistirAsync(args.Contains("--uygula"));
+    }
+    catch (Exception ex)
+    {
+        Kayit.Hata("TANIM AKTARIMI BASARISIZ", ex.Message);
+        return 1;
+    }
+}
+
 Kayit.Bilgi("SERVIS BASLIYOR");
 Ayarlar.Yukle();
 
@@ -26,7 +45,10 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 // ASPNETCORE_URLS ile yine ezilebilir.
 builder.WebHost.UseUrls("http://localhost:5050");
 
-// Klasor izleyici arka planda surekli calisir.
+// Veri kaynagi: KAYNAK = SQL ise kaynak veritabani, XML ise ajans
+// klasoru. Ikisi de kayitli; secili olmayan kendi kendine cikiyor ki
+// gecis icin yalnizca ayari degistirip yeniden baslatmak yetsin.
+builder.Services.AddHostedService<SqlIzleyici>();
 builder.Services.AddHostedService<KlasorIzleyici>();
 
 // Prova uretici. Ayar kapaliysa kendi kendine cikiyor; burada kosullu
@@ -70,6 +92,7 @@ app.MapGet("/durum", () => Results.Json(new
 
     ayar = new
     {
+        kaynak  = Ayarlar.Kaynak,
         gelen   = Ayarlar.Gelen,
         api     = Ayarlar.ApiAdres,
         uretici = Ayarlar.Uretici
@@ -79,3 +102,4 @@ app.MapGet("/durum", () => Results.Json(new
 app.Lifetime.ApplicationStopping.Register(() => Kayit.Bilgi("SERVIS DURUYOR"));
 
 app.Run();
+return 0;

@@ -133,6 +133,63 @@ public sealed class ApiGonderici : IDisposable
         }
     }
 
+    public sealed class NabizIl
+    {
+        public int Plaka { get; set; }
+        public string Sebep { get; set; } = "";
+        public int Saniye { get; set; }
+    }
+
+    public sealed class NabizSecim
+    {
+        public string Kod { get; set; } = "";
+        public string? TurSorunu { get; set; }
+        public int TurSorunuSaniye { get; set; }
+        public List<NabizIl> Karantina { get; set; } = new();
+    }
+
+    /// <summary> Son nabiz hatasi; ayni hata her 20 saniyede gunluge yazilmasin. </summary>
+    private string sonNabizHatasi = "";
+
+    /// <summary>
+    /// Her turun sonunda API'ye "buradayim, durumum bu" der: karantinadaki
+    /// iller ve guncellenemeyen secimler. Veri degismese de gider.
+    ///
+    /// Basarisiz olursa bir sey olmaz - veri akisi bundan bagimsiz. Eski
+    /// API'de bu uc yoksa (404) sessizce gecilir.
+    /// </summary>
+    public async Task NabizAsync(string kaynak, int aralik, List<NabizSecim> secimler, CancellationToken iptal)
+    {
+        string adres = Ayarlar.ApiAdres + "/api/v1/besleme/nabiz";
+
+        try
+        {
+            using HttpResponseMessage cevap = await istemci.PostAsJsonAsync(
+                adres, new { kaynak, aralik, secimler }, Secenekler, iptal);
+
+            string hata = cevap.IsSuccessStatusCode || cevap.StatusCode == System.Net.HttpStatusCode.NotFound
+                ? "" : $"{(int)cevap.StatusCode} {cevap.ReasonPhrase}";
+
+            NabizHatasi(hata);
+        }
+        catch (OperationCanceledException) when (iptal.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            NabizHatasi(ex.Message);
+        }
+    }
+
+    private void NabizHatasi(string hata)
+    {
+        if (hata == sonNabizHatasi) return;
+
+        if (hata.Length > 0) Kayit.Uyari("NABIZ GONDERILEMEDI", hata);
+        sonNabizHatasi = hata;
+    }
+
     private static string Kisalt(string metin)
         => metin.Length <= 200 ? metin : metin[..200] + "...";
 

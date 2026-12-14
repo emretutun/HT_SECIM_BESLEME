@@ -368,3 +368,5 @@ LOG/
 akis/
 hedef.json
 veri.json
+# Kaynak veritabani baglantisi (sifre iceriyor). Depoda yalnizca kaynak_db.ornek durur.
+kaynak_db

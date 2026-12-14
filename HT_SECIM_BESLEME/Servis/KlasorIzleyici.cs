@@ -36,6 +36,14 @@ public class KlasorIzleyici : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken iptal)
     {
+        // Ayni anda tek kaynak: SQL okunurken klasore birakilan dosyalar
+        // islenmez, yoksa iki kaynak API'de birbirinin verisini ezer.
+        if (Ayarlar.Kaynak != "XML")
+        {
+            Kayit.Ayrinti("KLASOR IZLEYICI KAPALI", $"KAYNAK = {Ayarlar.Kaynak}");
+            return;
+        }
+
         Kayit.Bilgi("IZLEYICI BASLADI", $"{Ayarlar.Gelen} / {Ayarlar.Desen}");
 
         while (!iptal.IsCancellationRequested)
