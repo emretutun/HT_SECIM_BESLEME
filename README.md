@@ -1,8 +1,11 @@
 # HT SEÇİM — BESLEME SERVİSİ
 
-Seçim gecesi ajanstan gelen sonuç dosyalarını izleyen, doğrulayan ve API'ye
-aktaran servis. Ayrıca gerçek ajans yokken **prova** için sahte ama gerçeğe
-benzeyen bir seçim gecesi üretir.
+Seçim sonuçlarını kaynaktan okuyan, doğrulayan ve API'ye aktaran servis.
+
+Asıl kaynak, arka uç ekibinin **kaynak veritabanıdır** (`webnews_secim`, MariaDB);
+servis onu **yalnızca okur**. Yedek yol olarak ajansın klasöre bıraktığı XML
+dosyalarını da okuyabilir. Gerçek kaynak yokken **prova** için sahte ama gerçeğe
+benzeyen bir seçim gecesi de üretir.
 
 .NET 8 · ASP.NET Core · ayarlar düz metin dosyalarında
 
@@ -11,18 +14,20 @@ benzeyen bir seçim gecesi üretir.
 ## Verinin akışı
 
 ```
-                    ┌──────────────────────────────────────┐
-                    │  AJANS   (ANKA / AA / İHA)           │
-                    │  FTP · SFTP · klasöre dosya bırakma  │
-                    └───────────────┬──────────────────────┘
-                                    │  XML anlık görüntü
-                                    │  30-60 sn'de bir, TAM liste
+        ┌───────────────────────────────────────────────────────┐
+        │  KAYNAK VERİTABANI   webnews_secim (MariaDB)          │
+        │  arka uç ekibinin, CANLI — biz yalnızca SELECT atarız │
+        └───────────────────────────┬───────────────────────────┘
+                                    │  20 sn'de bir, salt okunur
+                                    │  tek tutarlı anlık okuma
                                     ▼
         ╔═══════════════════════════════════════════════════════╗
         ║  HT_SECIM_BESLEME                        (bu depo)    ║
         ║                                                       ║
-        ║   klasör izleyici → dosya bitti mi? → XML okuyucu     ║
-        ║        → denetim → API'ye gönder → arşiv / hatalı     ║
+        ║   KAYNAK = SQL : SqlIzleyici → SqlOkuyucu             ║
+        ║   KAYNAK = XML : KlasorIzleyici → XmlOkuyucu (yedek)  ║
+        ║        → eslesme ile kod çevirisi → denetim           ║
+        ║        → karantina → API'ye gönder → nabız            ║
         ║                                                       ║
         ║   ÜRETİCİ (prova): ajansın yerine geçer               ║
         ╚═══════════════════════════┬═══════════════════════════╝
@@ -31,53 +36,75 @@ benzeyen bir seçim gecesi üretir.
                                     ▼
         ┌───────────────────────────────────────────────────────┐
         │  HT_SECIM_API                                         │
-        │                                                       │
         │   doğrulama · atomik yazma · TEK sürüm artışı         │
         │   D'Hondt · baraj · TÜRKİYE toplamı · yüzdeler        │
-        │                                                       │
-        │   yönetim paneli:  /yonetim/                          │
         └──────────┬──────────────────────────┬─────────────────┘
-                   │                          │
-                   │ SQL Server               │ GET /api/v1/surum  (25 sn)
-                   ▼                          │ GET /api/v1/veri   (sürüm
-        ┌──────────────────────┐              │                değişince)
-        │  HT_SECIM veritabanı │              │
-        │                      │              ▼
-        │  ham sayılar:        │   ┌──────────────────────────────┐
-        │  sandık, seçmen,     │   │  HT_SECIM        (reji)      │
-        │  geçersiz oy, oylar  │   │  HT_SECIM_C_EKRAN            │
-        └──────────────────────┘   └──────────────┬───────────────┘
-                                                  │  TCP 127.0.0.1:6100
-                                                  ▼
-                                   ┌──────────────────────────────┐
-                                   │  VIZ ENGINE                  │
-                                   │  reji     → MAIN_LAYER       │
-                                   │  C ekranı → FRONT_LAYER      │
+                   │ SQL Server (HT_SECIM)    │ GET /api/v1/surum  (25 sn)
+                   ▼                          │ GET /api/v1/veri   (sürüm değişince)
+        ┌──────────────────────┐              ▼
+        │  ham sayılar         │   ┌──────────────────────────────┐
+        └──────────────────────┘   │  HT_SECIM (reji)             │
+                                   │  HT_SECIM_C_EKRAN            │
                                    └──────────────┬───────────────┘
                                                   ▼
-                                              Y A Y I N
+                                             VIZ ENGINE → YAYIN
 ```
-
-### Her adımda ne oluyor
-
-| Adım | Taşınan | Sıklık | Not |
-|---|---|---|---|
-| Ajans → klasör | XML tam anlık görüntü | 30-60 sn | Fark değil, tam liste |
-| Besleme → API | JSON, ham sayılar | dosya başına | Yazma anahtarı |
-| API → SQL | tek transaction | dosya başına | Sürüm **bir kez** artar |
-| API → TV | sürüm sorgusu (birkaç yüz bayt) | 25 sn | Değişmediyse indirme yok |
-| API → TV | tam veri (~198 KB) | sürüm değişince | Atomik değişim |
-| TV → Viz | sayfa başına 18-46 komut | 3-15 sn | Tek pakette |
 
 ### İki kural bütün tasarımı belirliyor
 
 **Besleme yalnızca HAM SAYI taşır.** Yüzde, TÜRKİYE toplamı ve milletvekili
-dağılımı dosyada yoktur — hepsini API hesaplar. Tek yerde hesaplanması,
-ekranın altıyla üstünün birbiriyle çelişmesini imkânsız kılar.
+dağılımı gönderilmez — hepsini API hesaplar. Tek yerde hesaplanması, ekranın
+altıyla üstünün birbiriyle çelişmesini imkânsız kılar.
 
 **Veri atomik değişir.** Aktarım boyunca sürüm artışı baskılanır, iş bitince
-bir kez artar. TV tarafı ya tamamen eskiyi ya tamamen yeniyi görür; Adana'nın
-yeni, Ankara'nın eski sürümden geldiği bir an yoktur.
+bir kez artar. TV tarafı ya tamamen eskiyi ya tamamen yeniyi görür.
+
+---
+
+## Kaynak veritabanı: kurallar
+
+Kaynak **canlı** bir veritabanı ve arka uç ekibine ait. Bu servis ona hiçbir
+zaman yazmaz.
+
+- **Yalnızca SELECT.** Okuma `READ ONLY` transaction içinde, kilit tutmayan
+  tek tutarlı anlık görüntüyle (`REPEATABLE READ` + `CONSISTENT SNAPSHOT`)
+- Bağlantı kullanıcısı **yalnızca SELECT yetkili** olmalı
+- Her seçim için iki küçük sorgu; ikisi de tekil index'in ön ekine tam oturur.
+  83 il × ~25 kalem dışında satıra dokunulmaz
+- Ağır tablolara (`tbl_raw_data`, `tbl_raw_data_abd`, `tbl_secim_parser_log`)
+  **hiç gidilmez**
+- Tek sorgu `ZAMANASIMI` saniyeyi aşarsa sürücü kendi sorgusunu iptal eder
+- Bağlantı bilgisi (şifre dahil) yalnızca `kaynak_db` dosyasında durur ve
+  **depoya girmez** (`.gitignore`)
+
+### Yarım okuma ve karantina
+
+Kaynağın parser'ı satırları silip yeniden yazıyor; ara bir ana denk gelinirse
+bir ilin oy toplamı geçerli oya eşit olmaz.
+
+- Tutarsız ya da kaynakta olmayan il o tur **gönderilmez** (karantina), geri
+  kalan iller gönderilir. API gelmeyen ile dokunmaz: il son sağlam haliyle
+  ekranda kalır, kaynakta düzelince sonraki turda o da gelir.
+- `KARANTINA_SINIRI`'ndan fazla il aynı anda sorunluysa bu il sorunu değil
+  bozuk okumadır: o tur **atlanır**.
+- Her seçim ayrı gönderilir; CB'deki bir sorun MV'yi durdurmaz.
+- Değişmeyen veri gönderilmez; API sürümü boşuna artmaz.
+
+### Nabız
+
+Her turun sonunda API'ye karantinadaki iller ve güncellenemeyen seçimler
+bildirilir (`POST /api/v1/besleme/nabiz`), veri değişmese de. Sorun uzun
+sürerse reji ve C ekranında **BESLEME UYARISI** olarak görünür. Böylece
+dakikalarca değişmeyen rakamlarda "sayım sakin" ile "besleme takıldı" ayırt
+edilir.
+
+### Geçmiş seçimler
+
+Karşılaştırma sahneleri için eski seçimler (MV_2018, CB_2018, MV_2015,
+REF_2017) de kaynaktan okunur. Sonuçları değişmediği için **kabul edilene kadar**
+okunur, sonra bir daha kaynağa sorgu atılmaz; seçim gecesi kaynağa giden yük
+artmaz. Servis yeniden başlayınca bir kez daha okunur (değişmediyse API
+sürümü artmaz).
 
 ---
 
@@ -87,85 +114,120 @@ yeni, Ankara'nın eski sürümden geldiği bir an yoktur.
 
 - .NET 8 SDK
 - Çalışan [HT_SECIM_API](../HT_SECIM_API) (varsayılan `http://localhost:5188`)
-- API veritabanında `sql/05_besleme.sql` çalıştırılmış olmalı
+- API veritabanında `sql/05_besleme.sql` ve `sql/06_secim_ittifak.sql`
+  çalıştırılmış olmalı
+- Kaynak veritabanına ağ erişimi ve **yalnızca SELECT yetkili** bir kullanıcı
 
 **Adımlar**
 
-1. Projeyi derle, çalıştır. Servis `http://localhost:5050` adresinde açılır.
-2. `bin\Debug\net8.0\besleme` dosyasını ortamına göre düzenle.
-3. Ajans dosyalarını `akis\gelen` klasörüne bırak (ya da üreticiyi aç).
+1. `kaynak_db.ornek` dosyasını aynı klasöre `kaynak_db` adıyla kopyala,
+   `KULLANICI` ve `SIFRE` satırlarını doldur. Derlemede exe'nin yanına
+   kopyalanır; git'e girmez.
+2. `besleme` dosyasında `KAYNAK = SQL` olmalı.
+3. Tanımları aktar (aşağıda).
+4. Servisi başlat:
+
+```
+dotnet run --project HT_SECIM_BESLEME
+    kontrol:  http://localhost:5050/durum
+```
 
 ---
 
-## İki mod
+## Tanım aktarımı: `--tanim-aktar`
 
-Aynı uygulamanın iki modu var. Gerçek ajans bağlandığında `URETICI = 0`
-yapılır, **başka hiçbir şey değişmez** — izleyici zaten klasöre bakıyor.
+Kaynaktaki parti, aday ve ittifak tanımlarını API'ye aktarır. Servis değildir;
+elle, bir kez çalışır ve çıkar.
 
-### İZLE — gerçek çalışma
+```
+HT_SECIM_BESLEME.exe --tanim-aktar            DENEME: ne degisecegini yazar, hicbir sey yazmaz
+HT_SECIM_BESLEME.exe --tanim-aktar --uygula   API veritabanina yazar (tek transaction, tek surum)
+```
+
+`eslesme` dosyasındaki her seçim için (salt okunur tek transaction, hepsi küçük
+tanım tabloları) şunları okur: `rel_secim_parti`, `def_partiler`,
+`rel_secim_ittifak`, `def_ittifak`.
+
+- **Seçim bazında ittifaklar:** her MV seçiminin (geçmişler dahil) ittifakları
+  API'de o seçime ayrı yazılır. 2018 kendi ittifaklarıyla (İYİ Millet'te),
+  2015 ittifaksız hesaplanır.
+- Partinin **genel** ittifakı en yeni güncel MV seçiminden kurulur.
+- API var olan kayıtların adını, rengini, Viz yollarını **değiştirmez**;
+  yalnızca eksikleri ekler ve ittifak üyeliğini günceller.
+- Değişiklik yoksa "Degisiklik yok" yazar; tekrar çalıştırmak zararsızdır.
+
+Ne zaman çalıştırılır: ilk kurulumda, `eslesme`'ye yeni bir seçim eklendiğinde,
+kaynakta ittifak değiştiğinde. Önce `--uygula`'sız çalıştırıp çıktıyı okumak
+gerekir.
+
+---
+
+## Ayar dosyaları
+
+Hepsi exe'nin yanında, düz metin, `//` ile yorum. Değişince **yeniden derlemek
+gerekmez**, servisi yeniden başlatmak yeter.
+
+| Dosya | Ne için | Depoda |
+|---|---|---|
+| `besleme` | Genel ayarlar: kaynak, API, doğrulama eşikleri, prova | evet |
+| `eslesme` | Kaynağın sayısal kimliklerini bizim kodlara çevirir | evet |
+| `kaynak_db` | Kaynak veritabanı bağlantısı, **şifre dahil** | **hayır** |
+| `kaynak_db.ornek` | `kaynak_db`'nin boş şablonu | evet |
+
+### `besleme`
+
+| Ayar | Ne için |
+|---|---|
+| `KAYNAK` | `SQL` (kaynak veritabanı) ya da `XML` (ajans klasörü, yedek yol) |
+| `API_ADRES` `API_ANAHTAR` | Gönderim hedefi ve yazma anahtarı |
+| `API_OKUMA_ANAHTAR` | Üreticinin hedef veriyi çekerken kullandığı okuma anahtarı |
+| `KARANTINA_SINIRI` | Aynı anda bu sayıdan fazla il sorunluysa tur atlanır (0: karantina kapalı) |
+| `SICRAMA_UYARI` `ASGARI_IL` | Doğrulama eşikleri |
+| `GELEN` `ARSIV` `HATALI` `DESEN` | XML modu: klasörler ve dosya deseni |
+| `TARAMA_ARALIK` `SAKINLIK` `BEKLEME_SINIRI` | XML modu: tarama ve yarım dosya koruması |
+| `URETICI*` `DALGA` | Prova modu |
+
+### `kaynak_db`
+
+| Ayar | Ne için |
+|---|---|
+| `SUNUCU` `PORT` `VERITABANI` | Kaynak veritabanı adresi |
+| `KULLANICI` `SIFRE` | **Yalnızca SELECT yetkili** kullanıcı |
+| `KAYNAK_ID` | `def_secim_source.source_id` — 2 = AA Taksim FTP; 4 ve 9 yedek AA kaynakları. Biri durursa elle diğerine geçilir |
+| `ARALIK` | Kaç saniyede bir okunacak (varsayılan 20) |
+| `ZAMANASIMI` | Tek sorgu en fazla kaç saniye (varsayılan 10) |
+| `TOPLAM_KONTROLU` | 1: ilin oy toplamı geçerli oya eşit değilse il karantinaya alınır |
+
+### `eslesme`
+
+```
+SECIM  = MV_2023 = 20 = 4 = DIGER     bizim kod = secim_id = sct_id = taninmayan partilerin kalemi
+SECIM  = CB_2023 = 21 = 6             son alan bos: taninmayan aday gelirse tur ATLANIR
+GECMIS = MV_2018 = 16 = 4 = DIGER     gecmis secim: kabul edilene kadar okunur
+IL     = 251 = 900                    kaynak il_id -> plaka (1..81 ayni, yazilmaz)
+PARTI  = 63 = IYI                     kaynak parti_id -> bizim kalem kodu
+```
+
+Yeni seçimde **yalnızca bu dosya değişir**; derleme gerekmez. Bizim kod API'de
+tanımlı olmalı; yeni seçim eklenince önce `--tanim-aktar` çalıştırılır.
+
+**Dikkat:** bir ittifak üyesi `DIGER`'e giderse oyu ittifak toplamına girmez.
+API'de tanımlı olmayan kodun oyu uyarıyla atılır (DIGER'e de gitmez).
+
+---
+
+## XML modu (yedek yol)
+
+`KAYNAK = XML` yapılırsa servis ajansın `GELEN` klasörüne bıraktığı dosyaları
+okur. Kaynak veritabanına erişim kesilirse ya da ajanstan doğrudan dosya
+alınırsa kullanılır.
 
 ```
 akis\gelen\  →  oku  →  denetle  →  API'ye gönder  →  akis\arsiv\
                                                    ↘  akis\hatali\
 ```
 
-### ÜRET — prova
-
-Gerçek ajans yokken akışı taklit eder: mevcut seçim sonucunu hedef alıp
-sıfırdan oraya doğru dosya üretir ve aynı klasöre bırakır. İzleyici farkı
-anlamaz; zincirin tamamı gerçek çalışır.
-
-Üç şey taklit ediliyor:
-
-- **Dalgalar** — doğu illeri önce açılır. Türkiye'de oy verme doğu illerinde
-  daha erken bittiği için sonuçlar oradan gelir. Sıra `besleme` dosyasındaki
-  `DALGA` satırlarından ayarlanır.
-- **Eğri** — sayım başta hızlı (küçük sandıklar), sonra yavaşlar.
-- **Oynama** — ilk sonuçlar gerçek orandan sapar, sandıklar açıldıkça yakınsar.
-  Bir partinin gece başında önde görünüp sonra geri düşmesi, ekranın doğru
-  davranıp davranmadığını test etmenin en iyi yolu.
-
-Sapma her tikte yeniden çekilmez; her (il, parti) için **bir kez sabit** bir
-sapma çekilip sandıklar açıldıkça silinir. Tik başına rastgele gürültü ekranda
-titrer ve sahte görünür. Tohum plakadan türetildiği için **aynı prova her
-çalıştırmada aynı akar** — bir hatayı tekrar üretmek mümkündür.
-
----
-
-## Doğrulama
-
-Dosya iki kademeden geçer.
-
-**Serviste** (dosya seviyesi — API'ye gitmesinin bile anlamı olmayan durumlar):
-
-| Kontrol | Sonuç |
-|---|---|
-| Sıra numarası eski ya da tekrar | RED |
-| Beklenenden az il (`ASGARI_IL`) | RED |
-| Açılan sandıkta ani sıçrama (`SICRAMA_UYARI`) | UYARI |
-
-**API'de** (canlı veriyle karşılaştırma gerektirenler):
-
-| Kontrol | Sonuç |
-|---|---|
-| Açılan sandık ya da oy **geri gitti** | RED — dosyanın tamamı |
-| Açılan > toplam sandık | RED |
-| Oy toplamı > geçerli oy | RED |
-| Kullanılan oy > seçmen sayısı | RED |
-| Tanımsız seçim ya da il kodu | RED |
-| Tanımsız parti/aday kodu | UYARI — o kalem atlanır |
-
-**Geri gitme koruması en önemlisi.** Bu tek kural, geç gelen eski dosya,
-ajansın sıfırlanması ve yanlış dosya gibi hataların çoğunu yakalar. Bir ilde
-bile geriye gidiş varsa dosyanın tamamı reddedilir — tek ili düzeltip gerisini
-almak, ekranda birbirini tutmayan sayılar bırakırdı.
-
-**Gelmeyen kaleme dokunulmaz.** Ajans bir partiyi o turda göndermediyse
-kayıtlı değeri silinmez; eksik gönderim ekranda o partiyi sıfırlamamalı.
-
----
-
-## Dosya biçimi
+### Dosya biçimi
 
 ```xml
 <besleme kaynak="ANKA" uretim="2027-05-14T21:15:00" sira="412">
@@ -180,39 +242,23 @@ kayıtlı değeri silinmez; eksik gönderim ekranda o partiyi sıfırlamamalı.
 </besleme>
 ```
 
-Tek dosyada birden fazla seçim taşınabilir — C ekranı CB ve MV'yi aynı anda
-gösteriyor. Ajans ayrı dosya veriyorsa uyarlayıcı ikisini birleştirir.
+Tek dosyada birden fazla seçim taşınabilir. Yüzdeler, TÜRKİYE satırı (plaka 0)
+ve milletvekili sayıları dosyada yoktur; gönderilseler bile yok sayılır.
 
-**Dosyada olmayanlar:** yüzdeler, TÜRKİYE geneli satırı (plaka 0),
-milletvekili sayıları. Hepsini API hesaplar; gönderilseler bile yok sayılır.
+`Okuyucu/XmlOkuyucu.cs` **uyarlayıcı katmandır**: ajansın biçimi farklıysa
+yalnızca bu dosya değişir, doğrulama ve gönderme kodu olduğu gibi kalır.
 
-`Okuyucu/XmlOkuyucu.cs` **uyarlayıcı katmandır**. Gerçek ajansın biçimi bundan
-farklı olacak; o gün yalnızca bu dosya değişir, doğrulama ve gönderme kodu
-olduğu gibi kalır.
+### FTP'nin klasik tuzağı
 
----
-
-## FTP'nin klasik tuzağı
-
-Klasörde dosyanın görünmesi, dosyanın **bitmiş** olması demek değil. Yarım
-yazılmış dosyayı okuyup yayına vermek bu işin en sık hatasıdır.
-
-Servis iki şartı birden arar:
+Klasörde dosyanın görünmesi, dosyanın **bitmiş** olması demek değil. Servis
+iki şartı birden arar:
 
 1. Dosya boyutu `SAKINLIK` saniye boyunca değişmedi
 2. Dosya özel erişimle açılabiliyor (başka süreç yazmıyor)
 
-Ajans *"önce `.tmp` yaz, sonra adını değiştir"* yapabiliyorsa `SAKINLIK`
-1'e indirilebilir; rename atomiktir. **Bunu ajanstan isteyin.** Üretici de
-kendi dosyalarını böyle yazar.
-
-`FileSystemWatcher` kullanılmıyor: ağ sürücüsünde olay kaçırıyor ve yeniden
-bağlanma sonrası sessizce durabiliyor. Ajans klasörü neredeyse kesin bir ağ
-paylaşımı olacak; 5 saniyede bir taramak hem ucuz hem güvenilir.
-
----
-
-## Üç farklı sonuç, üç farklı davranış
+Ajans *"önce `.tmp` yaz, sonra adını değiştir"* yapabiliyorsa `SAKINLIK` 1'e
+indirilebilir. `FileSystemWatcher` kullanılmıyor: ağ sürücüsünde olay kaçırıyor;
+5 saniyede bir taramak hem ucuz hem güvenilir.
 
 | Durum | Dosya nereye gider |
 |---|---|
@@ -220,8 +266,50 @@ paylaşımı olacak; 5 saniyede bir taramak hem ucuz hem güvenilir.
 | API reddetti | `akis\hatali\` — veri suçlu |
 | **API'ye ulaşılamadı** | **yerinde kalır**, sonraki turda yeniden denenir |
 
-Sonuncusu önemli: bağlantı koptuğu için dosyayı hataliye atmak, API geri
-geldiğinde o anlık görüntüyü tamamen kaybetmek olurdu.
+---
+
+## Doğrulama
+
+**Serviste:**
+
+| Kontrol | Sonuç |
+|---|---|
+| Sıra numarası eski ya da tekrar | RED |
+| Beklenenden az il (`ASGARI_IL`) | RED |
+| Açılan sandıkta ani sıçrama (`SICRAMA_UYARI`) | UYARI |
+| İlin oy toplamı geçerli oyu tutmuyor (SQL) | il KARANTİNA |
+
+**API'de:**
+
+| Kontrol | Sonuç |
+|---|---|
+| Açılan sandık ya da oy geri gitti — XML kaynağı | RED — dosyanın tamamı |
+| Açılan sandık ya da oy geri gitti — SQL kaynağı | UYARI ile kabul (ajans düzeltmesi) |
+| Toplu çöküş: il sıfırlandı, toplamda büyük düşüş | RED |
+| Açılan > toplam sandık, oy toplamı > geçerli oy, kullanılan > seçmen | RED |
+| Tanımsız seçim ya da il kodu | RED |
+| Tanımsız parti/aday kodu | UYARI — o kalem atlanır |
+
+**Gelmeyen kaleme dokunulmaz.** Kaynak bir partiyi o turda göndermediyse
+kayıtlı değeri silinmez.
+
+---
+
+## Prova: ÜRETİCİ
+
+Gerçek kaynak yokken akışı taklit eder: mevcut seçim sonucunu hedef alıp
+sıfırdan oraya doğru XML dosyası üretir ve `GELEN` klasörüne bırakır. Bunun
+için `KAYNAK = XML` ve `URETICI = 1` olmalı.
+
+- **Dalgalar** — doğu illeri önce açılır; sıra `DALGA` satırlarından ayarlanır
+- **Eğri** — sayım başta hızlı, sonra yavaşlar
+- **Oynama** — ilk sonuçlar gerçek orandan sapar, sandıklar açıldıkça yakınsar
+
+Sapma her (il, parti) için bir kez sabit çekilir; tohum plakadan türetildiği
+için **aynı prova her çalıştırmada aynı akar**.
+
+`URETICI_SIFIRLA = 1` provanın başında API'deki sayaçları sıfırlar. **Gerçek
+yayında `URETICI = 0` ve `URETICI_SIFIRLA = 0` olmalı.**
 
 ---
 
@@ -232,26 +320,28 @@ geldiğinde o anlık görüntüyü tamamen kaybetmek olurdu.
 ```json
 {
   "saglik": "YESIL",
-  "sonDosya": { "ad": "prova_00031.xml", "yasSaniye": 5.7,
-                "kabul": true, "ilSayisi": 166 },
+  "sonDosya": { "ad": "...", "yasSaniye": 5.7, "kabul": true, "ilSayisi": 83 },
   "surum": 58,
-  "sayaclar": { "kabul": 31, "red": 0, "ustUsteRed": 0 }
+  "sayaclar": { "kabul": 31, "red": 0, "ustUsteRed": 0 },
+  "ayar": { "kaynak": "SQL", "api": "http://localhost:5188" }
 }
 ```
 
 | Renk | Koşul |
 |---|---|
-| YEŞİL | Son dosya 2 dakikadan yeni |
-| SARI | 2-5 dakika, ya da henüz dosya gelmedi |
+| YEŞİL | Son başarılı okuma 2 dakikadan yeni ve kabul edildi |
+| SARI | 2-5 dakika, son gönderim reddedildi, ya da henüz veri gelmedi |
 | KIRMIZI | 5 dakikadan eski **veya üst üste 3 red** |
 
-Üst üste üç red, dosya akıyor olsa bile kırmızıdır: **akan ama kabul
-edilmeyen veri, hiç akmayan veriden daha tehlikelidir** — ekranda eski sayılar
-durur ve dosyalar geliyor diye kimse şüphelenmez.
+SQL modunda kaynak okunup veri bir öncekiyle aynı çıkarsa da başarılı okuma
+sayılır: sonuçlar kesinleştikten sonra saatlerce değişmeyebilir, lamba bunu
+bayat saymaz.
 
-API tarafında da kayıt var: `GET /api/v1/besleme/gecmis` — son denemeler,
-kabul mü red mi, neden. *"Ajans veri gönderiyor ama ekranda değişmiyor"*
-durumunun tek açıklaması burasıdır.
+Üst üste üç red, veri akıyor olsa bile kırmızıdır: **akan ama kabul edilmeyen
+veri, hiç akmayan veriden daha tehlikelidir.**
+
+API tarafında da kayıt var: `GET /api/v1/besleme/gecmis` — son denemeler, kabul
+mü red mi, neden.
 
 ---
 
@@ -262,34 +352,10 @@ POST /api/v1/besleme/sifirla
 { "secimler": ["CB_2027", "MV_2027"], "onay": "SIFIRLA" }
 ```
 
-Açılan sandık ve bütün oylar sıfırlanır. **Toplam sandık ve seçmen sayısı
-kalır** — onlar geceden önce bilinen değerler, sayılacak olan şey değil,
-sayımın paydası.
-
-Kazara çalışmasın diye `onay` alanı tam olarak `"SIFIRLA"` olmalı; bu uç
-bütün bir seçimin sayımını siler.
-
-Provada `URETICI_SIFIRLA = 1` ile üretici bunu kendisi çağırır. **Gerçek
-yayında 0 olmalı.**
-
----
-
-## Ayar dosyası
-
-Hepsi `bin\Debug\net8.0\besleme` içinde, düz metin, `//` ile yorum. Adres,
-klasör ya da süre değişince **yeniden derlemek gerekmez**. Reji ve C ekranı
-uygulamalarıyla aynı biçim — üçünü de aynı kişi ayarlayacak.
-
-| Ayar | Ne için |
-|---|---|
-| `GELEN` `ARSIV` `HATALI` | Klasörler. Ağ yolu da yazılabilir |
-| `DESEN` | İşlenecek dosya deseni (`*.xml`) |
-| `TARAMA_ARALIK` | Klasöre kaç saniyede bir bakılacak |
-| `SAKINLIK` `BEKLEME_SINIRI` | Yarım dosya koruması |
-| `API_ADRES` `API_ANAHTAR` | Gönderim hedefi ve yazma anahtarı |
-| `SICRAMA_UYARI` `ASGARI_IL` | Doğrulama eşikleri |
-| `URETICI*` | Prova modu |
-| `DALGA` | Bölgelerin açılma sırası |
+Açılan sandık ve bütün oylar sıfırlanır; **toplam sandık ve seçmen sayısı
+kalır.** `onay` alanı tam olarak `"SIFIRLA"` olmalı. Yeni kurulan bir API'de
+sentetik başlangıç sayıları da bununla temizlenir; yoksa kaynaktan gelen doğru
+veri "çöküş" diye reddedilir.
 
 ---
 
@@ -298,68 +364,41 @@ uygulamalarıyla aynı biçim — üçünü de aynı kişi ayarlayacak.
 ```
 Cekirdek/
   Ayarlar.cs AyarOkuyucu.cs   besleme dosyası
+  KaynakDb.cs                 kaynak_db dosyası (bağlantı)
+  Eslesme.cs                  eslesme dosyası (kimlik çevirisi)
   Kayit.cs                    LOG\ altına günlük dosyalar
-  Arsiv.cs                    gelen dosyaları saklar
+  Arsiv.cs                    okunan veriyi saklar
   Durum.cs                    sağlık durumu
 Model/
-  Anlik.cs                    ajans biçiminden bağımsız model
+  Anlik.cs                    kaynaktan bağımsız anlık görüntü modeli
 Okuyucu/
-  XmlOkuyucu.cs               UYARLAYICI — ajans biçimi burada
+  SqlOkuyucu.cs               UYARLAYICI — kaynak veritabanı (salt okunur)
+  XmlOkuyucu.cs               UYARLAYICI — ajans XML biçimi
 Gonderici/
-  Dogrulayici.cs              dosya seviyesi denetim
+  Dogrulayici.cs              servis tarafı denetim
   ApiGonderici.cs             API'ye gönderim
-Uretici/
-  Hedef.cs                    prova hedefi (API'den ya da veri.json'dan)
-  AkisUretici.cs              dalgalar, eğri, oynama
-  XmlYazici.cs                .tmp yaz → adını değiştir
 Servis/
-  KlasorIzleyici.cs           tarama döngüsü
+  SqlIzleyici.cs              SQL döngüsü: okuma, karantina, nabız, geçmiş seçimler
+  KlasorIzleyici.cs           XML döngüsü: klasör tarama
+  TanimAktarici.cs            --tanim-aktar komutu
   UreticiServisi.cs           prova döngüsü
+Uretici/
+  Hedef.cs AkisUretici.cs XmlYazici.cs   prova verisi
 ```
 
 ---
 
-## Ölçülen değerler
+## Seçim gecesi kontrol listesi
 
-10 dakikalık prova, 20 saniyede bir dosya:
-
-| | |
-|---|---|
-| Üretilen / işlenen dosya | 32 / 32 — kayıp yok |
-| Reddedilen | 0 |
-| Dosya başına | 166 il satırı, 1245 oy satırı |
-| Sürüm artışı | 28 → 59, dosya başına tam 1 |
-| Toplam yazılan | 39.840 oy satırı |
-
-Sürüm baskılamanın ölçümü:
-
-```
-Baskılamasız:  3 ayrı UPDATE  →  sürüm 3 arttı
-Baskılamalı:   3 ayrı UPDATE  →  sürüm sabit,  Bitir → 1 arttı
-```
-
----
-
-## Gerçek ajansa geçerken
-
-1. `URETICI = 0`, `URETICI_SIFIRLA = 0`
-2. `GELEN` klasörünü ajansın bıraktığı yola çevir (`\\sunucu\...`)
-3. `DESEN`'i ajansın dosya adına göre ayarla
-4. Ajansın biçimine göre `Okuyucu/XmlOkuyucu.cs` uyarla
-5. `ASGARI_IL` ve `SICRAMA_UYARI` eşiklerini gözden geçir
-6. Gece başında `POST /api/v1/besleme/sifirla`
-
-**Ajansla konuşurken sorulacaklar:** protokol (FTP/SFTP/HTTPS); tam anlık
-görüntü mü fark mı; biçim ve örnek dosya; gönderim sıklığı; dosya adlandırma
-ve "tamamlandı" işareti; **ham sayılar geliyor mu** (sandık, seçmen, geçersiz
-oy — yalnızca yüzde gönderirlerse mimari değişir); il bazında mı ilçe bazında
-mı; geçmiş bir gecenin dosyaları test için alınabilir mi.
+- [ ] `kaynak_db` dolu, kullanıcı **yalnızca SELECT** yetkili
+- [ ] `besleme`: `KAYNAK = SQL`, `URETICI = 0`, `URETICI_SIFIRLA = 0`
+- [ ] Yeni seçim API'de ve `eslesme`'de tanımlı, `--tanim-aktar` çalıştırılmış
+- [ ] Gece başında `POST /api/v1/besleme/sifirla` (yalnızca o gecenin seçimleri)
+- [ ] `/durum` yeşil, reji ve C ekranında BESLEME UYARISI yok
 
 ---
 
 ## İlgili projeler
-
-Zincirin diğer halkaları ayrı depolarda:
 
 | Proje | Ne yapar |
 |---|---|
@@ -367,5 +406,5 @@ Zincirin diğer halkaları ayrı depolarda:
 | `HT_SECIM` | Reji uygulaması — 21 sahne, Viz `MAIN_LAYER` |
 | `HT_SECIM_C_EKRAN` | C ekranı — 24 saat dönen şeritler, Viz `FRONT_LAYER` |
 
-Bu servis yalnızca API'yi tanır; TV tarafındaki iki uygulamayla doğrudan
-konuşmaz. Aralarındaki tek bağ veritabanındaki sürüm numarasıdır.
+Bu servis yalnızca kaynağı (okur) ve API'yi (yazar) tanır; TV tarafındaki iki
+uygulamayla doğrudan konuşmaz.
