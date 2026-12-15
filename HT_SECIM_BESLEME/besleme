@@ -177,7 +177,7 @@ URETICI_SECIMLER = CB_2023, MV_2023
 //  icin: POST /api/v1/besleme/sifirla
 //-------------------------------------------------------------
 
-URETICI_SIFIRLA = 1
+URETICI_SIFIRLA = 0
 
 //  Uretilen dosyalarin kaynak adi.
 
