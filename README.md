@@ -90,6 +90,17 @@ bir ilin oy toplamı geçerli oya eşit olmaz.
 - Her seçim ayrı gönderilir; CB'deki bir sorun MV'yi durdurmaz.
 - Değişmeyen veri gönderilmez; API sürümü boşuna artmaz.
 
+### Tek satır bütün seçimi durdurmasın
+
+API paketi bütün olarak doğrular: tek satırda oylar geçerli oydan fazlaysa,
+açılan sandık toplamı aşıyorsa ya da kullanılan oy seçmen sayısını geçiyorsa
+paketin tamamı reddedilir. Yurt dışı, gümrük ve geçmiş seçim satırları toplam
+denetiminden bilerek muaf (kaynakta kalıcı olarak tutmayabiliyorlar); onlardan
+biri bu sınırları aşarsa 81 ilin güncellemesi de dururdu. Besleme artık API'nin
+reddedeceği satırı önceden görür ve **yalnızca onu** karantinaya alır; geri
+kalan iller gider, o satır API'de son sağlam haliyle kalır ve uyarı olarak
+görünür.
+
 ### Milletvekili sayıları
 
 MV seçimlerinde kaynağın yazdığı kazanılan milletvekili sayısı

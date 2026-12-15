@@ -216,6 +216,24 @@ SELECT il_id, parti_id, alinan_oy, kayit_zamani, kazanilan_adet
                     : " (ozel il, kaynakta boyle; yine de gonderildi)"));
             }
 
+            // --- API'nin REDDEDECEGI satir: yalnizca o il bekletilir
+            //
+            // API paketi butun olarak dogrular; tek satirdaki tutarsizlik
+            // (oylar gecerli oydan FAZLA, acilan sandik toplamdan fazla,
+            // kullanilan oy secmeni asiyor) paketin tamamini reddettirir ve
+            // 81 ilin guncellemesi de durur. Yukaridaki toplam denetimi
+            // yurt disi / gumruk ve gecmis secim satirlarini bilerek
+            // geciriyor; onlardan biri bu sinirlari asarsa butun secim
+            // takilirdi. Burada o satir karantinaya alinir, gerisi gider;
+            // API'de son saglam haliyle kalir ve uyari olarak gorunur.
+            string? red = ApiReddeder(m, toplam);
+
+            if (red is not null)
+            {
+                sonuc.Karantina[plaka.Value] = red;
+                continue;
+            }
+
             AnlikIl il = new()
             {
                 Plaka        = plaka.Value,
@@ -284,6 +302,27 @@ SELECT il_id, parti_id, alinan_oy, kayit_zamani, kazanilan_adet
         secim.KarantinaSayisi = sonuc.Karantina.Count;
         sonuc.Secim = secim;
         return sonuc;
+    }
+
+    /// <summary>
+    /// API'nin ic tutarlilik denetiminin (BeslemeDeposu.IcTutarlilik) aynisi.
+    /// Satir orada reddedilecekse sebebini, yoksa null doner.
+    /// </summary>
+    private static string? ApiReddeder(MasterSatiri m, long oyToplami)
+    {
+        if (m.Sandik > 0 && m.Acilan > m.Sandik)
+            return $"acilan sandik ({m.Acilan}) toplamdan ({m.Sandik}) fazla";
+
+        if (m.Gecerli > 0 && oyToplami > m.Gecerli)
+            return $"oy toplami ({oyToplami}) gecerli oydan ({m.Gecerli}) fazla";
+
+        long secmen   = Math.Min(m.Secmen, int.MaxValue);
+        long gecersiz = Math.Max(0, m.Kullanan - m.Gecerli);
+
+        if (secmen > 0 && oyToplami + gecersiz > secmen)
+            return $"kullanilan oy ({oyToplami + gecersiz}) secmen sayisini ({secmen}) asiyor";
+
+        return null;
     }
 
     private static MySqlCommand Komut(MySqlConnection cn, string sql, Eslesme.SecimTanimi tanim)
