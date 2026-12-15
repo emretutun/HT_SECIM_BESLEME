@@ -285,6 +285,7 @@ indirilebilir. `FileSystemWatcher` kullanılmıyor: ağ sürücüsünde olay ka�
 |---|---|
 | Açılan sandık ya da oy geri gitti — XML kaynağı | RED — dosyanın tamamı |
 | Açılan sandık ya da oy geri gitti — SQL kaynağı | UYARI ile kabul (ajans düzeltmesi) |
+| Kaynakta bir kalemin satırı kalktı, ilin oy toplamı geçerli oyu tutuyor — SQL kaynağı | o kalem sıfırlanır, UYARI (`SATIR KALDIRILDI`) |
 | Bir ilin açılan sandığı sıfıra indi ya da il tek başına çöküş eşiğini aştı — SQL kaynağı | il BEKLETİLİR: yazılmaz, diğer iller uygulanır |
 | Yaygın çöküş: 10'dan fazla il sorunlu, ya da küçük düşüşler toplamda eşiği aştı | RED |
 | Açılan > toplam sandık, oy toplamı > geçerli oy, kullanılan > seçmen | RED |
