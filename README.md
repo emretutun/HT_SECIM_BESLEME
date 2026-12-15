@@ -285,8 +285,8 @@ indirilebilir. `FileSystemWatcher` kullanılmıyor: ağ sürücüsünde olay ka�
 |---|---|
 | Açılan sandık ya da oy geri gitti — XML kaynağı | RED — dosyanın tamamı |
 | Açılan sandık ya da oy geri gitti — SQL kaynağı | UYARI ile kabul (ajans düzeltmesi) |
-| Bir ilin açılan sandığı sıfıra indi — SQL kaynağı | il BEKLETİLİR: yazılmaz, diğer iller uygulanır |
-| Toplu çöküş: 10'dan fazla il sıfırlandı, toplamda büyük düşüş | RED |
+| Bir ilin açılan sandığı sıfıra indi ya da il tek başına çöküş eşiğini aştı — SQL kaynağı | il BEKLETİLİR: yazılmaz, diğer iller uygulanır |
+| Yaygın çöküş: 10'dan fazla il sorunlu, ya da küçük düşüşler toplamda eşiği aştı | RED |
 | Açılan > toplam sandık, oy toplamı > geçerli oy, kullanılan > seçmen | RED |
 | Tanımsız seçim ya da il kodu | RED |
 | Tanımsız parti/aday kodu | UYARI — o kalem atlanır |
@@ -296,7 +296,7 @@ kayıtlı değeri silinmez.
 
 **Tek il bütün seçimi durdurmaz.** İki ayrı koruma var: serviste oy toplamı
 tutmayan ya da kaynakta olmayan il karantinaya alınır; API'de açılan sandığı
-sıfıra inen il bekletilir. İkisinde de il son sağlam haliyle ekranda kalır,
+sıfıra inen ya da çok büyük düşüş gösteren il (yeniden sayım) bekletilir. İkisinde de il son sağlam haliyle ekranda kalır,
 diğer iller güncellenir, il düzelince kendiliğinden geri gelir. Sorun 2
 dakikadan uzun sürerse reji ve C ekranında BESLEME UYARISI çıkar.
 
