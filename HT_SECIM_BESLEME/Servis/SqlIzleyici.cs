@@ -361,7 +361,12 @@ public class SqlIzleyici : BackgroundService
               .Append('|').Append(il.SecmenSayisi).Append('|').Append(il.GecerliOy).Append('|').Append(il.GecersizOy);
 
             foreach (AnlikOy oy in il.Oylar.OrderBy(o => o.Kod, StringComparer.Ordinal))
+            {
                 sb.Append('|').Append(oy.Kod).Append('=').Append(oy.Sayi);
+
+                // Vekil de ozete giriyor: oy degismeden vekil degisirse gonderilsin.
+                if (oy.Vekil is not null) sb.Append('/').Append(oy.Vekil);
+            }
 
             sb.Append('\n');
         }

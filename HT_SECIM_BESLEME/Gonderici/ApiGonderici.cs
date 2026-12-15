@@ -67,7 +67,7 @@ public sealed class ApiGonderici : IDisposable
                     secmenSayisi = i.SecmenSayisi,
                     gecersizOy   = i.GecersizOy,
                     gecerliOy    = i.GecerliOy,
-                    oylar = i.Oylar.Select(o => new { kod = o.Kod, sayi = o.Sayi })
+                    oylar = i.Oylar.Select(o => new { kod = o.Kod, sayi = o.Sayi, vekil = o.Vekil })
                 })
             })
         };

@@ -90,6 +90,15 @@ bir ilin oy toplamı geçerli oya eşit olmaz.
 - Her seçim ayrı gönderilir; CB'deki bir sorun MV'yi durdurmaz.
 - Değişmeyen veri gönderilmez; API sürümü boşuna artmaz.
 
+### Milletvekili sayıları
+
+MV seçimlerinde kaynağın yazdığı kazanılan milletvekili sayısı
+(`parti_oy.kazanilan_adet`) oy satırıyla birlikte okunur ve API'ye gönderilir.
+Ek sorgu yok; aynı sorguya bir kolon eklendi. API bu rakamı kendi il bazlı
+hesabı yerine kullanır: resmi dağıtım seçim bölgesi bazında olduğu için
+ajansın rakamı resmi sonucu tutar, il toplamından hesap birkaç sandalye şaşar.
+Kaynak hiç vekil yazmamışsa (CB, referandum, sayım başlamadı) alan boş gider.
+
 ### Nabız
 
 Her turun sonunda API'ye karantinadaki iller ve güncellenemeyen seçimler

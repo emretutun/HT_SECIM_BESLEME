@@ -88,4 +88,15 @@ public class AnlikOy
 {
     public string Kod { get; set; } = "";
     public long Sayi { get; set; }
+
+    /// <summary>
+    /// Kaynagin (ajansin) bu il icin yazdigi kazanilan milletvekili sayisi.
+    /// null: kaynak vermiyor (XML, CB / referandum); API kendisi hesaplar.
+    ///
+    /// Oran ve toplamlar hala API'de hesaplaniyor. Vekil istisna: resmi
+    /// dagitim secim bolgesi bazinda (Istanbul 3, Ankara 3, Izmir 2, Bursa 2)
+    /// ve yurt disi oylari da giriyor; il toplamindan hesaplaninca birkac
+    /// sandalye sasiyor. Ajansin rakami resmi sonucu birebir tutuyor.
+    /// </summary>
+    public int? Vekil { get; set; }
 }

@@ -72,6 +72,7 @@ public sealed class SqlOkuyucu
         public int IlId;
         public int PartiId;
         public long Oy;
+        public int Vekil;
     }
 
     /// <summary>
@@ -125,7 +126,7 @@ SELECT il_id, sandik_sayisi, acilan_sandik_sayisi, secmen_sayisi,
                 }
 
                 await using (MySqlCommand k = Komut(cn, $@"
-SELECT il_id, parti_id, alinan_oy, kayit_zamani
+SELECT il_id, parti_id, alinan_oy, kayit_zamani, kazanilan_adet
   FROM parti_oy
  WHERE secim_id = @secim AND sct_id = @tip AND source_id = @kaynak
    AND il_id IN ({ilListesi})
@@ -138,7 +139,8 @@ SELECT il_id, parti_id, alinan_oy, kayit_zamani
                         {
                             IlId    = Convert.ToInt32(r.GetValue(0)),
                             PartiId = Convert.ToInt32(r.GetValue(1)),
-                            Oy      = Convert.ToInt64(r.GetValue(2))
+                            Oy      = Convert.ToInt64(r.GetValue(2)),
+                            Vekil   = r.IsDBNull(4) ? 0 : Convert.ToInt32(r.GetValue(4))
                         });
 
                         sonKayit = EnGec(sonKayit, r, 3);
@@ -177,6 +179,11 @@ SELECT il_id, parti_id, alinan_oy, kayit_zamani
 
         AnlikSecim secim = new() { Kod = tanim.Kod };
         HashSet<int> taninmayan = new();
+
+        // Kaynak bu secim icin kazanilan vekil yaziyor mu. Hicbir satirda
+        // yoksa (CB, referandum, sayim baslamadi) vekil hic gonderilmez ve
+        // API kendi hesabini kullanir.
+        bool vekilVar = oylar.Any(o => o.Vekil > 0);
 
         foreach (MasterSatiri m in master.OrderBy(m => m.IlId))
         {
@@ -223,6 +230,7 @@ SELECT il_id, parti_id, alinan_oy, kayit_zamani
 
             // Ayni kaleme dusen birden fazla kaynak id'si (DIGER) toplaniyor.
             Dictionary<string, long> kalemler = new();
+            Dictionary<string, int> vekiller = new();
 
             foreach (OySatiri o in buIl)
             {
@@ -244,10 +252,16 @@ SELECT il_id, parti_id, alinan_oy, kayit_zamani
                 }
 
                 kalemler[kod] = kalemler.GetValueOrDefault(kod) + o.Oy;
+                vekiller[kod] = vekiller.GetValueOrDefault(kod) + o.Vekil;
             }
 
             foreach (KeyValuePair<string, long> k in kalemler.OrderBy(k => k.Key, StringComparer.Ordinal))
-                il.Oylar.Add(new AnlikOy { Kod = k.Key, Sayi = k.Value });
+                il.Oylar.Add(new AnlikOy
+                {
+                    Kod   = k.Key,
+                    Sayi  = k.Value,
+                    Vekil = vekilVar ? vekiller.GetValueOrDefault(k.Key) : null
+                });
 
             secim.Iller.Add(il);
         }
