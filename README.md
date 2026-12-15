@@ -98,6 +98,10 @@ sürerse reji ve C ekranında **BESLEME UYARISI** olarak görünür. Böylece
 dakikalarca değişmeyen rakamlarda "sayım sakin" ile "besleme takıldı" ayırt
 edilir.
 
+Nabız kesilirse API bunu da gösterir: iki dakika nabız gelmezse "BESLEME ...
+sessiz", API yeniden başladıktan sonra hiç gelmezse "BESLEME'den ... hiç nabız
+gelmedi". Yani besleme kapalıyken ekranlar "veri güncel" demeye devam etmez.
+
 ### Geçmiş seçimler
 
 Karşılaştırma sahneleri için eski seçimler (MV_2018, CB_2018, MV_2015,
