@@ -106,3 +106,13 @@ PARTI = 85 = DIGER
 PARTI = 86 = DIGER
 PARTI = 87 = DIGER
 PARTI = 88 = AP
+
+//  1 Kasim 2015 (MV_2015) secimine katilan, bizde ayri gosterilmeyen partiler.
+//  Hicbiri baraji gecmedi; toplam 241.713 oy DIGER kaleminde.
+//  6 DSP, 8 DYP, 10 BTP, 13 LDP, 20 DP, 57 KP
+PARTI = 6  = DIGER
+PARTI = 8  = DIGER
+PARTI = 10 = DIGER
+PARTI = 13 = DIGER
+PARTI = 20 = DIGER
+PARTI = 57 = DIGER
